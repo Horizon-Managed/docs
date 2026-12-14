@@ -1,135 +1,187 @@
 ---
-title: "Deploy the RMM agent"
-description: "Install the NexusRMM agent on Windows, macOS, and Linux endpoints, and understand which features ship per platform."
+title: "Deploy the agent"
+description: "Install the NEXOS CORE agent on Windows, macOS and Linux devices from RMM → Deploy, and manage the per-client install codes."
 ---
 
-The **Deploy RMM Agent** page in NexusOS (**RMM Agents → Deploy Agent**) is where you mint and download installers for new endpoints. This page explains what the deploy page actually installs, which features work on which OS, and how to update agents already in the field.
+Every managed device runs the NEXOS CORE agent. You install it from **RMM → Deploy** (the page is titled
+**Deploy RMM Agent**). The installer takes a per-client **install code**, so each device lands under the right
+client the first time it checks in.
 
-## What gets installed
+This page covers what is the same on every platform. The step-by-step installs are on their own pages:
 
-The install scripts, share links, and platform zips on the deploy page all deploy the **NexusRMM Go agent** — the current, shipping agent for every supported platform.
+<CardGroup cols={2}>
+  <Card title="Install on Windows" icon="windows" iconType="brands" href="/rmm/install-windows">
+    One MSI for every client. Double-click it, or push it silently with Intune, GPO or a script.
+  </Card>
+  <Card title="Install on macOS" icon="apple" iconType="brands" href="/rmm/install-macos">
+    One Terminal command, run with `sudo`. Read this before your first Mac.
+  </Card>
+</CardGroup>
 
-<Info>
-  There is no separate .NET agent. Older in-product copy referred to a "new .NET agent (v1.1+)" with cross-platform auto-update; that agent does not exist. The Go agent in `nexusrmm-agent` is the only agent NexusOS ships today. If you see install guides or runbooks pointing at a `.NET` build or per-platform `v1.1` zips, treat them as out of date.
-</Info>
+Linux is covered [below](#install-on-linux).
 
-## Supported platforms and feature matrix
+## Platforms at a glance
 
-The agent runs on Windows, macOS, and Linux, but a few capabilities are Windows-only today. Confirm the column you need before rolling the agent out to a fleet.
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| How you install | MSI: double-click, or `msiexec` for Intune, GPO and scripts | Install command in Terminal, with `sudo` | Install command in a shell, with `sudo` |
+| Hardware | x64 | Apple silicon and Intel | x64 and ARM |
+| Runs as | Windows service `NexusOSAgent` | launchd daemon `com.nexusos.agent` | systemd service `nexusos-agent` |
+| Mass deployment | Intune, GPO, or any tool that can run `msiexec` | Not available yet: MDM needs an Apple-signed package | Any tool that can run a shell command as root |
+| Code signature from the OS vendor's scheme | Not yet (no Authenticode signature) | Not yet (not Apple-signed or notarized) | Not applicable |
+| Patching | Windows Update | Not available yet | Not available yet |
+| Session recording | Yes | No | No |
+| **Request support…** in the tray | Yes | No | No |
+| Agent updates | Started by a technician from NEXOS CORE | Re-run the install command | Re-run the install command |
 
-| Capability | Windows | macOS | Linux |
-| --- | :---: | :---: | :---: |
-| Agent install / enrollment | ✅ | ✅ | ✅ |
-| Heartbeat, inventory, scripts, patching | ✅ | ✅ | ✅ |
-| Remote desktop (JPEG path) | ✅ | ✅ | ✅ |
-| Auditable session recording | ✅ | ⛔ Stub | ⛔ Stub |
-| Field auto-update | ✅ | ⛔ | ⛔ |
+{/* CONFIRM AFTER RL-6: the Windows "Agent updates" cell describes RL-8 (a technician starts the update, for one device or in bulk; auto-update is off per O11). RL-7 and RL-8 are not merged; today only the legacy "Update agent" push on the device page exists. Check the cell against what shipped. */}
 
-- **Remote desktop** uses the cross-platform JPEG capture path, so live remote control works the same way on every OS.
-- **Auditable session recording** is implemented only on Windows. The macOS and Linux recorder capture paths are stubs — starting a recording on those platforms will not produce a reviewable artifact.
-- **Field auto-update** (`agent.update`) is Windows-only. On macOS and Linux the command returns `agent.update only supported on Windows`. To pick up a new agent build on those platforms, re-run the installer (see [Updating macOS and Linux endpoints](#updating-macos-and-linux-endpoints)).
+- **Patching** uses Windows Update on Windows. macOS and Linux devices do not patch from NEXOS CORE yet.
+- **Session recording** works on Windows only. See [Remote sessions](/rmm/remote-sessions).
+- **Request support…** is the tray menu item that lets the person at the device send a ticket. The tray app runs on
+  Windows only.
 
-## Deploy a new endpoint
+## Before you start
 
-Prerequisites:
+- You need the **Deploy agents** permission to see the companies and their install codes on **RMM → Deploy**.
+- The client must exist as a company in CRM. A new company is ready to deploy the moment you create it.
+- You need administrator rights on the device (Windows) or a user who can run `sudo` (macOS and Linux).
+- The device must reach your NEXOS CORE server over HTTPS to install, and on port `8443` after that.
 
-- A NexusOS operator account with access to **RMM Agents → Deploy Agent**.
-- The client company exists in CRM.
-- Administrator / `sudo` access on the target endpoint.
+## Get the installer for a client
 
 <Steps>
-  <Step title="Open the deploy page">
-    In NexusOS, go to **RMM Agents → Deploy Agent**. The **Deploy by company** section lists every company in CRM with a status badge: **Ready**, **Revoked**, or **Not issued**. Use the filter box to find a client quickly.
+  <Step title="Open the Deploy page">
+    Go to **RMM → Deploy**. The **Deploy by company** list shows every company with a status:
+
+    | Status | Meaning |
+    | --- | --- |
+    | **Ready** | The company has an active install code. You can deploy. |
+    | **Not issued** | The company was created before install codes were issued automatically. Open the row and click **Issue token**. |
+    | **Revoked** | Someone revoked the code on purpose. New devices cannot enroll until you click **Issue new token**. |
+
+    Type in **Filter companies** to find a client quickly.
   </Step>
   <Step title="Open the company">
-    Click the company's row. A **Ready** company opens straight to its install options. Each one already carries the company's enrollment token, so there is nothing to reveal or copy first.
-
-    A company marked **Not issued** was created before tokens were issued automatically. Click **Issue token** in the open row to create one. See [Enrollment tokens](#enrollment-tokens).
+    Click the company's row. A **Ready** company opens straight to its install options. Each one already carries
+    the company's install code, so there is nothing to copy first.
   </Step>
-  <Step title="Pick the target OS">
-    Switch between **Windows**, **macOS**, and **Linux** tabs. Each tab exposes three equivalent install paths:
+  <Step title="Pick the operating system">
+    Choose the **Windows**, **macOS** or **Linux** tab. Each tab has three ways to install:
 
-    - **Download installer** — a pre-baked installer with the server URL, company, and token already set.
-    - **Share the agent link** — a URL you can send to the end user; opening it serves the same installer.
-    - **Use the install command** — a one-liner you run in an elevated PowerShell (Windows) or `sudo`-capable terminal (macOS / Linux).
+    - **Download the agent**: **Download installer** saves an installer that already carries this client's code.
+    - **Share the agent link**: **Copy link** copies a URL you can send to the person at the device. Opening it
+      gives the same installer.
+    - **Use the install command**: **Copy command** copies a one-line command for an elevated PowerShell (Windows)
+      or a `sudo`-capable Terminal (macOS and Linux).
   </Step>
-  <Step title="Run the installer on the endpoint">
-    Run the installer or one-liner on the endpoint as administrator. The installer generates a unique RSA-2048 keypair locally, submits a CSR with the enrollment token, and the server signs the certificate and auto-assigns the agent to the company. The agent then connects over mTLS on port `8443`.
+  <Step title="Install on the device">
+    Follow the page for the platform: [Windows](/rmm/install-windows), [macOS](/rmm/install-macos) or
+    [Linux](#install-on-linux).
   </Step>
-</Steps>
-
-## Updating macOS and Linux endpoints
-
-Because `agent.update` is Windows-only, the in-product "update agent" action is a no-op on macOS and Linux. To roll a new agent build to those endpoints, re-deploy from the same page:
-
-<Steps>
-  <Step title="Re-open Deploy Agent">
-    Go to **RMM Agents → Deploy Agent** and open the company's row. Re-enrolling uses the company's existing token; it does not need a new one.
-  </Step>
-  <Step title="Re-run the installer or one-liner">
-    Use the same install command or installer for the platform. The installer is idempotent — re-running it on an already-enrolled endpoint updates the binary in place and keeps the existing certificate and identity.
-
-    ```bash macOS / Linux
-    # Re-run the same one-liner from the Deploy Agent page.
-    # The installer detects an existing enrollment and only swaps the binary.
-    curl -fsSL https://<your-server>/rmm/install.sh | sudo bash -s -- --token <enrollment-token>
-    ```
-  </Step>
-  <Step title="Confirm the new version">
-    On the **RMM Agents** list, verify the endpoint's reported agent version updates on its next heartbeat (30s for servers, 60s for workstations).
+  <Step title="Check that the device appears">
+    The device shows up on **RMM → Devices** the first time its agent checks in, under the client whose code you
+    used. See [Devices](/rmm/devices).
   </Step>
 </Steps>
 
-<Tip>
-  Windows endpoints update themselves in the field — you do not need to re-run the installer. The agent verifies the new build against the SHA-256 published on the deploy page before swapping.
-</Tip>
+## Install codes
 
-## Verifying a release before you deploy
+An install code is the client's enrollment token. It starts with `nexus_enroll_` followed by 48 letters and
+digits. It is what puts a new device under the right client: NEXOS CORE reads the client from the code.
 
-The **Download Agent** card on the deploy page lists the current release for each platform with its SHA-256. The installer and the Windows field auto-update both verify downloads against this hash. If you are scripting deployment outside the UI, copy the hash from the **Copy hash** button and pin to it.
-
-## Enrollment tokens
-
-An enrollment token is a per-company credential that lets a new endpoint request its certificate. It is what attributes the endpoint to the right client: the server reads the company from the token and assigns the agent accordingly.
-
-**A token is created when the company is created.** Adding a company in CRM issues its token at the same moment, so a new client is deployable straight away. The QuickBooks customer sync does not create companies, so it never issues one. Companies that existed before this behaviour show **Not issued** until you click **Issue token** once.
-
-**Opening the deploy page creates nothing.** Viewing the list or opening a row never issues a token, and no automatic process will ever bring back a token you revoked.
-
-**A token is reusable and does not expire.** One token enrolls as many endpoints as that client has, indefinitely, until you regenerate or revoke it. There is no use limit and no TTL.
+- **A code is created with the company.** Adding a company issues its code at the same moment. Opening the Deploy
+  page never creates one.
+- **A code is reusable and does not expire.** One code enrolls every device that client has, until you regenerate
+  or revoke it.
+- **A code belongs to one NEXOS CORE server.** A code copied from one server only enrolls devices against that
+  server.
+- **A device does not keep the code.** After enrollment the device signs in with its own certificate.
 
 <Warning>
-  Because a token is reusable and long-lived, treat it as a standing credential for that client. Anyone holding it can enroll an endpoint into that company. Share it over the install link or command rather than in plain email, and revoke it if you suspect exposure.
+  Anyone holding a client's code can enroll a device into that client. Treat it like a standing credential. Send
+  the install link or command through your ticket system rather than plain email, and revoke the code if you think
+  it leaked.
 </Warning>
 
-A **Ready** company's ⋯ menu offers three actions:
+A **Ready** company's **⋯** menu has three actions:
 
 | Action | Effect |
 | --- | --- |
-| **Copy enrollment token** | Copies the token to your clipboard. |
-| **Regenerate token…** | Issues a new token and immediately stops the old one working. Endpoints already enrolled are unaffected. |
-| **Revoke token…** | Deactivates the token. No new endpoint can enroll with it. Endpoints already enrolled are unaffected. |
+| **Copy enrollment token** | Copies the code to your clipboard. |
+| **Regenerate token…** | Issues a new code. The old one stops working immediately. Enrolled devices are not affected. |
+| **Revoke token…** | Turns the code off. No new device can enroll with it. Enrolled devices are not affected. |
 
-After a **Revoke**, the company shows **Revoked** and stays that way. Nothing automatic re-issues it — not reloading the page, not a QuickBooks sync. To deploy to that client again, open its row and click **Issue new token**. NexusOS asks you to confirm, because this re-opens enrollment for that client. The revoked token stays dead.
+A revoked company stays **Revoked**. Nothing issues a new code automatically. To deploy to that client again, open
+its row and click **Issue new token**. NEXOS CORE asks you to confirm, because this opens enrollment again. The
+revoked code stays dead.
 
 <Note>
-  Revoking or regenerating a token never disconnects a working agent. Enrolled endpoints authenticate with their own certificate, not the token. To remove a single endpoint's access, delete that agent from the **RMM Agents** list — its certificate stops being honoured immediately.
+  Revoking or regenerating a code never disconnects a working agent. To take the agent off one device, open the
+  device and choose **More → Uninstall agent**. See [Device details](/rmm/device-details).
 </Note>
 
-## Enrollment and configuration at a glance
+## How enrollment works
 
-Enrollment is zero-trust and certificate-based:
+1. The installer creates a private key on the device. The key never leaves the device.
+2. The installer sends a certificate request to NEXOS CORE together with the install code.
+3. NEXOS CORE checks the code, signs a certificate for the device and assigns it to the client.
+4. The agent connects to NEXOS CORE on port `8443` with that certificate. Each device has its own certificate.
 
-1. The installer generates a unique RSA-2048 keypair on the endpoint. The private key never leaves the device.
-2. A Certificate Signing Request (CSR) is sent to the server with the company enrollment token.
-3. The server validates the token, signs the CSR with the NexusOS CA, and auto-assigns the agent to the company.
-4. The agent connects via mutual TLS (mTLS) on port `8443`. Each agent has its own certificate so it can be revoked individually.
+## Signed releases
 
-Default configuration values surfaced on the deploy page:
+Horizon builds every agent release once and signs it with Horizon's release key. Each release comes with a signed
+list of its files and their fingerprints.
 
-| Setting | Value |
-| --- | --- |
-| RMM server (mTLS) | `<your-server>:8443` |
-| Enrollment API | `<your-server>/api/rmm/enroll` |
-| Heartbeat interval | 30s (servers) / 60s (workstations) |
-| Certificate validity | 1 year, auto-renewed on heartbeat |
+- NEXOS CORE refuses to take in a release whose signature does not check out.
+- An agent refuses an update that is not signed by Horizon's release key, even if your NEXOS CORE server offers it.
+- An agent never accepts a version older than the one it runs.
+
+So nobody can push their own software to your devices through the update channel, even with control of a NEXOS
+CORE server. This release signature is separate from Windows Authenticode and Apple code signing, which the agent
+does not have yet (see the table above).
+
+{/* CONFIRM AFTER RL-6: the manifest signing itself (RL-2) is merged. The import that checks the signature (RL-5) and the agent-side update check (RL-7) are not. Check that NEXOS CORE serves installers only from imported, signature-checked releases and that agents verify updates before this section goes live. */}
+
+## Install on Linux
+
+The Linux agent runs on x64 and ARM. The install script needs `curl`, `openssl` and `python3`, which most
+distributions include.
+
+<Steps>
+  <Step title="Copy the command">
+    On **RMM → Deploy**, open the company, choose the **Linux** tab and click **Copy command**. It looks like this:
+
+    ```bash
+    curl -fsSL "https://<your-server>/download-agent/linux/nexus_enroll_<code>" | sudo bash
+    ```
+  </Step>
+  <Step title="Run it">
+    Paste it into a shell on the device. The script picks the right build for the processor, enrolls the device
+    and starts the service.
+  </Step>
+  <Step title="Check the service">
+    ```bash
+    systemctl status nexusos-agent
+    ```
+
+    The service should be `active (running)`. Then look for the device on **RMM → Devices**.
+  </Step>
+</Steps>
+
+The agent installs to `/opt/nexusos/agent/`. Its settings are in `/opt/nexusos/agent/agent.conf` and its
+certificates in `/opt/nexusos/agent/certs/`. The service file is `/etc/systemd/system/nexusos-agent.service`.
+
+**Update.** Linux agents do not update themselves yet. To move a device to a new build, re-run the install command.
+Read [Update the agent on macOS](/rmm/install-macos#update-the-agent) first: Linux works the same way, including
+the new device entry it creates.
+
+**Uninstall.** Choose **More → Uninstall agent** on the device's page. The agent stops, then removes its service
+and its binary. It leaves `/opt/nexusos/agent/` (settings and certificates) behind. To remove everything by hand:
+
+```bash
+sudo systemctl disable --now nexusos-agent
+sudo rm /etc/systemd/system/nexusos-agent.service
+sudo systemctl daemon-reload
+sudo rm -rf /opt/nexusos/agent
+```
