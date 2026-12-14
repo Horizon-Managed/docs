@@ -68,6 +68,7 @@
             "group": "CRM & sales",
             "pages": [
               "crm/index",
+              "crm/client-detail",
               "crm/contract-coverage",
               "crm/pipeline-moves",
               "crm/pipeline-kpis",
