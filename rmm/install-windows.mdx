@@ -1,0 +1,138 @@
+---
+title: "Install on Windows"
+description: "Install the NEXOS CORE agent on Windows with the MSI: double-click a file downloaded from NEXOS CORE, or push it silently with msiexec from Intune, GPO or a script."
+---
+
+Windows uses one MSI for every client, `NexusAgent-<version>-x64.msi`. The MSI itself is the same file for
+everyone. What changes per client is the **install code**, and there are two ways to hand it over:
+
+| Way | How the code gets to the MSI | Use it for |
+| --- | --- | --- |
+| Double-click a file downloaded from NEXOS CORE | The code is in the file name | A technician or user at the device |
+| `msiexec … INSTALLCODE=…` | The code is on the command line | Intune, GPO, another RMM, scripts |
+
+For install codes and the Deploy page itself, see [Deploy the agent](/rmm/deploy-agent).
+
+{/* CONFIRM AFTER RL-6: this whole page describes the generic WiX MSI (RL-3) served by the release store (RL-6). Neither is merged. On main today, /download-agent/windows/<code> builds a per-client MSI on the server named nexusos-agent-<Company>.msi with the code inside it, and that MSI cannot upgrade in place. Check every claim marked below against the shipped RL-3/RL-6 before merging this PR. */}
+
+## What you need
+
+- Windows on an x64 processor.
+- Administrator rights on the device.
+- The device must reach your NEXOS CORE server over HTTPS, and on port `8443` after the install.
+
+<Warning>
+  The MSI does not carry a Windows Authenticode signature yet. When someone double-clicks a downloaded copy, Windows
+  SmartScreen or your antivirus may warn that the publisher is unknown. The agent release itself is signed by
+  Horizon (see [Signed releases](/rmm/deploy-agent#signed-releases)); the Windows code signature is planned.
+</Warning>
+
+## Install by double-clicking
+
+<Steps>
+  <Step title="Download the installer">
+    In NEXOS CORE, go to **RMM → Deploy**, open the client's company and stay on the **Windows** tab. Click
+    **Download installer**, or click **Copy link** and send the link to the person at the device.
+
+    The file name carries the client's install code, for example
+    `NexOS-Agent-<Company>-nexus_enroll_<code>.msi`.
+  </Step>
+  <Step title="Run it as an administrator">
+    Double-click the file on the device and approve the administrator prompt. The installer enrolls the device and
+    starts the agent service.
+  </Step>
+  <Step title="Check that the device appears">
+    Open **RMM → Devices** in NEXOS CORE. The device appears under the client the first time it checks in.
+  </Step>
+</Steps>
+
+{/* CONFIRM AFTER RL-6: the download file name format NexOS-Agent-<Company>-<code>.msi (spec § 3.4). Check the Content-Disposition name the server actually sends. */}
+
+**Renamed copies still work.** The installer finds the code anywhere in the file name. A browser's ` (1)`, a
+`Copy of ` prefix or a different company prefix does not matter. Two different codes in one name, or none, does.
+
+{/* CONFIRM AFTER RL-6: tolerant file-name parsing (RL-3 table-driven tests: " (1)", "Copy of", two codes, none). */}
+
+<Warning>
+  If the file name has lost the code (for example, someone renamed it to `agent.msi`), the install **fails and rolls
+  back**. Nothing is left installed. Download the file again from NEXOS CORE, or install with `msiexec` and
+  `INSTALLCODE` (below). The MSI log says the same.
+</Warning>
+
+{/* CONFIRM AFTER RL-6: no code means fail and roll back (O13), with a log line telling the user to rename the file or pass INSTALLCODE. */}
+
+## Install silently with msiexec
+
+Use this for Intune, Group Policy, another RMM or your own scripts. Get the MSI and the client's install code from
+**RMM → Deploy** (the code is under the company's **⋯** menu, **Copy enrollment token**).
+
+```powershell
+msiexec /i NexusAgent-<version>-x64.msi /qn INSTALLCODE=nexus_enroll_<code>
+```
+
+| Property | Required | What it does |
+| --- | --- | --- |
+| `INSTALLCODE` | Yes, unless the file name carries the code | The client's install code. It wins over a code in the file name. |
+| `SERVER` | No | The NEXOS CORE server to enroll with. Leave it out to use Horizon's production NEXOS CORE server. |
+
+Pass `SERVER` only when you install against a different NEXOS CORE server. The install code must come from that same
+server:
+
+```powershell
+msiexec /i NexusAgent-<version>-x64.msi /qn INSTALLCODE=nexus_enroll_<code> SERVER=https://<your-server>
+```
+
+{/* CONFIRM AFTER RL-6: INSTALLCODE and SERVER property names, SERVER's default (the production public origin baked in at CI build, O9), and that INSTALLCODE takes precedence over the file name. Also check whether the Deploy modal shows this msiexec line and the Intune note (RL-6). */}
+
+To write a log while you test, add `/l*v install.log`.
+
+<Note>
+  The **Copy command** button on the **Windows** tab gives a PowerShell line that downloads the MSI and runs it
+  silently on the device you paste it into.
+</Note>
+
+{/* CONFIRM AFTER RL-6: on main the PowerShell command saves the download as $env:TEMP/NexusOSAgent.msi and runs msiexec with no INSTALLCODE. With the generic MSI that file name carries no code, so the install would fail (O13). Check that RL-6 changed the command to keep the code (pass INSTALLCODE or keep the server's file name) before keeping this Note. */}
+
+### Intune
+
+Add the MSI as a line-of-business or Win32 app with the `msiexec` command above. For the detection rule, use the
+MSI's **product code**, or the file version of `C:\Program Files\NexusOS\Agent\nexus-agent.exe`. Do **not** detect
+on the MSI version: after an agent update the agent is newer than the MSI that installed it, and Intune would try to
+install it again.
+
+{/* CONFIRM AFTER RL-6: install path C:\Program Files\NexusOS\Agent\nexus-agent.exe under the WiX MSI, that the exe carries a file version (VERSIONINFO), and the product code to publish. */}
+
+## Upgrading over an older agent
+
+Run the new MSI over an older install, by double-click or `msiexec`. It upgrades in place. The device keeps its
+identity in NEXOS CORE: same entry on **RMM → Devices**, same certificate, same history. An older version cannot be
+installed over a newer one.
+
+{/* CONFIRM AFTER RL-6: MajorUpgrade on the existing UpgradeCode over a wixl-built 1.0.6 install, and idempotent enroll that keeps the existing certificate (RL-3 MATT-Test matrix). */}
+
+## Updating the agent
+
+Windows agents do not update on their own. A technician starts the update from NEXOS CORE, for one device or for
+several at once.
+
+{/* CONFIRM AFTER RL-6: operator-started updates are RL-8 (single and bulk), auto-update is off (O11), neither RL-7 nor RL-8 is merged. Today the device page has a legacy "Update agent" action. Replace this section with the shipped labels. */}
+
+## Where the agent lives
+
+| What | Where |
+| --- | --- |
+| Agent | `C:\Program Files\NexusOS\Agent\nexus-agent.exe` |
+| Data, settings and certificates | `%ProgramData%\NexusOS\Agent` |
+| Service | `NexusOSAgent` |
+
+## Remove the agent
+
+- **From NEXOS CORE:** open the device and choose **More → Uninstall agent**. The agent stops and removes its service
+  and its program file.
+- **On the device:** uninstall it from **Settings → Apps**, or run:
+
+  ```powershell
+  msiexec /x NexusAgent-<version>-x64.msi /qn
+  ```
+
+{/* CONFIRM AFTER RL-6: the name the agent shows in Settings → Apps under the WiX MSI, and that MSI uninstall stops and removes the service (ServiceControl). */}

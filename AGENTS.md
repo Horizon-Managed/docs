@@ -6,7 +6,7 @@ built on [Mintlify](https://mintlify.com) and deployed to
 
 - Pages are MDX files with YAML frontmatter. Configuration lives in `docs.json`.
 - The source code being documented lives in a **separate** repo, `Horizon-Managed/nexusos-psa`
-  (and the agent in `Horizon-Managed/nexusrmm-agent`). Always verify technical
+  (the agent lives in its `agent/` folder). Always verify technical
   claims against that code — do not document behavior you haven't confirmed.
 - For Mintlify product knowledge (components, config, writing standards), install
   the Mintlify skill: `npx skills add https://mintlify.com/docs`. The Mintlify MCP

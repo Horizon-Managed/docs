@@ -110,6 +110,8 @@
             "group": "RMM & infrastructure",
             "pages": [
               "rmm/deploy-agent",
+              "rmm/install-windows",
+              "rmm/install-macos",
               "rmm/dashboard",
               "rmm/devices",
               "rmm/device-details",

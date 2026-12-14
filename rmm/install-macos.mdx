@@ -1,0 +1,184 @@
+---
+title: "Install on macOS"
+description: "What you need to install the NEXOS CORE agent on a Mac, the Terminal command, how to check it worked, how to update it and how to remove it."
+---
+
+On a Mac you install the agent with one command in Terminal, run with `sudo`. There is no app to double-click and no
+package to push from an MDM yet. This page lists what to have ready, the steps, and what to expect.
+
+For install codes and the Deploy page itself, see [Deploy the agent](/rmm/deploy-agent).
+
+## What you need
+
+- A Mac with Apple silicon or an Intel processor.
+- A local administrator account on the Mac, so you can run `sudo`. You type that account's password once.
+- Someone at the Mac, or a remote session to it, to open Terminal.
+- The Mac must reach your NEXOS CORE server over HTTPS, and on port `8443` after the install.
+- `curl` and `openssl`, which come with macOS.
+- `python3`. The install script uses it to talk to NEXOS CORE. On current macOS, `python3` comes with Apple's
+  Command Line Tools. If they are not installed, install them first:
+
+  ```bash
+  xcode-select --install
+  ```
+
+<Warning>
+  Without `python3` the script downloads the agent and then stops at the enrollment step, and the Mac never appears
+  in NEXOS CORE. Install the Command Line Tools first, then run the install command again.
+</Warning>
+
+{/* CONFIRM ON MAC MINI (MT-1): run the install on a Mac with no Command Line Tools. Record exactly what happens when the script calls python3 (Apple's "install the command line developer tools" dialog? an error in Terminal?), whether the install stops, and whether xcode-select --install is the right fix. Rewrite the Warning above with what you saw. */}
+
+## One command for every Mac
+
+The same command works on every Mac. You do not pick a build for Apple silicon or Intel.
+
+{/* CONFIRM AFTER UNIVERSAL-MAC SLICE: today the script detects the processor and downloads a separate Apple silicon or Intel binary. The owner decided the next slice after RL-3 ships ONE universal macOS binary (lipo of arm64 + amd64). Check that /install/bin serves a single universal file for darwin before keeping any "one file for all Macs" wording. The command itself is the same either way. */}
+
+## Install the agent
+
+<Steps>
+  <Step title="Copy the macOS command">
+    In NEXOS CORE, go to **RMM → Deploy**, open the client's company and choose the **macOS** tab. Under
+    **Use the install command**, click **Copy command**. It looks like this:
+
+    ```bash
+    curl -fsSL "https://<your-server>/download-agent/mac/nexus_enroll_<code>" | sudo bash
+    ```
+
+    You can also click **Copy link** under **Share the agent link** and send the link to the person at the Mac. The
+    link and the command use the same install code.
+  </Step>
+  <Step title="Open Terminal on the Mac">
+    Open **Terminal** (in **Applications → Utilities**, or search for it with Spotlight).
+  </Step>
+  <Step title="Paste and run the command">
+    Paste the command and press Return. Type the administrator password when `sudo` asks for it. Nothing shows while
+    you type the password; that is normal.
+
+    The script:
+
+    1. Downloads the agent for this Mac.
+    2. Creates the Mac's private key and enrolls the Mac with NEXOS CORE.
+    3. Installs and starts a launchd daemon, so the agent runs at startup without anyone signed in.
+
+    It ends with `NexusOS RMM Agent is running!`.
+  </Step>
+  <Step title="Check that it worked">
+    In Terminal:
+
+    ```bash
+    sudo launchctl list | grep com.nexusos.agent
+    ```
+
+    A line with `com.nexusos.agent` means the daemon is loaded. Then open **RMM → Devices** in NEXOS CORE. The Mac
+    appears under the client the first time it checks in.
+  </Step>
+</Steps>
+
+### If you used Download installer instead
+
+On the **macOS** tab, **Download installer** saves a script named `nexusos-agent-install.sh`. It is the same
+installer as the command. Run it from Terminal, not by double-clicking it:
+
+```bash
+sudo bash ~/Downloads/nexusos-agent-install.sh
+```
+
+{/* CONFIRM ON MAC MINI (MT-1): check that "sudo bash ~/Downloads/nexusos-agent-install.sh" runs a browser-downloaded script without a Gatekeeper prompt, on Safari and Chrome. */}
+
+## Gatekeeper and Apple signing
+
+The agent is not yet signed with an Apple Developer ID or notarized by Apple.
+
+- **The Terminal install works.** Files downloaded with `curl` are not marked as downloaded from the internet, so
+  Gatekeeper does not check them.
+- **A browser download of the agent itself is blocked.** If someone downloads the agent binary in a browser and
+  double-clicks it, macOS refuses to open it. Use the install command instead. The Deploy page never offers the
+  binary for download on its own.
+- **No MDM deployment yet.** Intune, Jamf, Kandji and other MDMs can only push a signed installer package. Until
+  the agent ships one, every Mac is installed with the Terminal command.
+
+An Apple-signed, notarized package is planned. It is not available yet.
+
+## macOS permissions
+
+{/* CONFIRM ON MAC MINI (MT-1): this whole section is a placeholder. Install the agent on the Mac mini and capture, with screenshots:
+  - Which privacy prompts appear, when (during install, on first remote desktop, on first remote shell), and their exact wording.
+  - Screen Recording: does remote desktop (it uses screencapture) show the screen, a blank image or an error until it is allowed? Where does the agent appear in System Settings → Privacy & Security?
+  - Accessibility: does mouse and keyboard control work (it uses osascript, or cliclick, which is not on a stock Mac)? What has to be allowed?
+  - Full Disk Access: does inventory or a script need it? What breaks without it?
+  - Whether remote desktop works at all from the launchd daemon while a user is signed in, and at the login window.
+  - After re-running the install command (a new build): do the prompts come back?
+  - Whether a standard (non-admin) user can approve each prompt.
+Then replace this section with what you saw. Do not publish guesses. */}
+
+The privacy permissions the agent needs on macOS are still being confirmed on test hardware. This section will list
+each prompt, what it unlocks and how to approve it.
+
+## Update the agent
+
+macOS agents do not update themselves yet. To move a Mac to a new agent build, run the install command again. It
+downloads the current build and restarts the agent.
+
+<Warning>
+  Re-running the install command enrolls the Mac as a **new device** in NEXOS CORE. The Mac gets a new device ID and
+  a new certificate. The previous entry for the Mac stays on **RMM → Devices** and stops checking in, and its
+  history stays with the old entry. NEXOS CORE has no button to remove a device entry yet.
+</Warning>
+
+{/* CONFIRM AFTER RL-6: macOS self-update (RL-9) is not built. Re-check this section once RL-6 and RL-9 land; if the installer learns to keep the existing device ID, drop the Warning. */}
+{/* CONFIRM ON MAC MINI (MT-1): re-run the install command on an enrolled Mac and confirm a second device entry appears and the first one goes offline. */}
+
+## Where the agent lives
+
+| What | Where |
+| --- | --- |
+| Agent | `/opt/nexusos/agent/nexus-agent` |
+| Settings | `/opt/nexusos/agent/agent.conf` |
+| Certificates and private key | `/opt/nexusos/agent/certs/` |
+| launchd daemon | `/Library/LaunchDaemons/com.nexusos.agent.plist` (label `com.nexusos.agent`) |
+| Log | `/var/log/nexusos-agent.log` |
+
+To read the log:
+
+```bash
+tail -f /var/log/nexusos-agent.log
+```
+
+## What works on a Mac
+
+| Feature | On macOS |
+| --- | --- |
+| Patching | Not available yet. Patching uses Windows Update and is Windows-only. |
+| Session recording | No. Recording is Windows-only. |
+| **Request support…** tray menu | No. The tray app is Windows-only. |
+| Agent updates | Re-run the install command (see above). |
+
+See [Platforms at a glance](/rmm/deploy-agent#platforms-at-a-glance) for all three platforms.
+
+## Remove the agent
+
+From NEXOS CORE: open the device and choose **More → Uninstall agent**. The agent removes its binary and its launchd
+daemon, then stops. It leaves the `/opt/nexusos/agent/` folder (settings and certificates) and the log behind.
+
+By hand, in Terminal on the Mac:
+
+```bash
+sudo launchctl bootout system/com.nexusos.agent
+sudo rm /Library/LaunchDaemons/com.nexusos.agent.plist
+sudo rm -rf /opt/nexusos/agent
+sudo rm -f /var/log/nexusos-agent.log
+```
+
+## Troubleshooting
+
+| You see | What to do |
+| --- | --- |
+| `Must run as root (use sudo)` | The command ran without `sudo`. Copy it again from the Deploy page; it ends in `sudo bash`. |
+| `Failed to download agent binary` | The Mac cannot reach your NEXOS CORE server, or the server has no macOS build. Check the Mac's network, then try again. |
+| `curl: (22) The requested URL returned error: 404` | The install code in the command was revoked or regenerated. Copy a fresh command from **RMM → Deploy**. |
+| `Enrollment failed: invalid enrollment token` | The code was revoked or regenerated while the script ran. Copy a fresh command and run it again. |
+| `Failed to parse enrollment response` | Enrollment did not finish. Check that `python3` works (see [What you need](#what-you-need)), then read the message above it. |
+| `Agent failed to start` | Read `/var/log/nexusos-agent.log`. A common cause is that the Mac cannot reach port `8443` on your NEXOS CORE server. |
+| Installed, but the Mac is not on **RMM → Devices** | Check that `sudo launchctl list \| grep com.nexusos.agent` shows the daemon, then read the log. |
