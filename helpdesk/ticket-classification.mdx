@@ -1,0 +1,36 @@
+---
+title: "Ticket category, impact and urgency"
+description: "Classify a ticket by category, impact and urgency, and let the priority matrix set its priority."
+---
+
+Every ticket can carry a **category**, an **impact** and an **urgency**. Set both impact and urgency and NexOS sets the ticket's priority from the priority matrix, so two technicians looking at the same problem give it the same priority.
+
+## Where you set them
+
+- **New ticket** — the Classification card has **Category**, **Impact** and **Urgency** below Priority.
+- **Edit ticket** — the full edit form, and the **Edit** dialog on the ticket page, between Source and Contact.
+- **Ticket page** — the **Details** tab lists the category, impact and urgency under **Classification** once a ticket has them.
+
+Each list is your own: manage the choices under **Settings → Service Desk** (Categories, Impacts, Urgencies). A ticket can leave any of the three empty.
+
+## How the priority matrix sets priority
+
+When a ticket has **both** an impact and an urgency:
+
+- **When the ticket is created**, the matrix decides its priority, and the SLA targets follow that priority.
+- **When you change impact or urgency**, the priority follows the matrix again — unless the same edit also changes the priority, in which case your choice stands.
+- **AI triage** leaves a priority the matrix set alone.
+
+With only one of the two set, the priority you chose stands.
+
+Every workspace starts with the standard matrix:
+
+| Impact \ Urgency | High | Medium | Low |
+| --- | --- | --- | --- |
+| **High** | Critical | High | Medium |
+| **Medium** | High | Medium | Low |
+| **Low** | Medium | Low | Low |
+
+<Note>
+The matrix matches impact and urgency by their names in your lists (High, Medium, Low). If you add another level, tickets using it keep the priority you choose — the matrix has no row for it.
+</Note>

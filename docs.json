@@ -55,6 +55,7 @@
             "pages": [
               "helpdesk/ticket-queue",
               "helpdesk/ticket-peek",
+              "helpdesk/ticket-classification",
               "helpdesk/alert-tickets",
               "helpdesk/inbound-email",
               "workflow-studio/ticket-arrival-routing",
