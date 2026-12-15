@@ -77,6 +77,15 @@ explicit step** — use **Generate invoice** on the contract to create a draft
 recurring invoice (monthly or yearly) with the contract's line items, linked back
 to the contract. See [quotes & invoices](/billing).
 
+<Note>
+  **No quarterly billing for now.** A QuickBooks recurring invoice repeats monthly or yearly only, so a
+  quarterly contract would bill its first invoice and never again. The contract form doesn't offer
+  **Quarterly** for the billing cadence or for a line's frequency. A contract or line that is still
+  quarterly is refused, with a message naming it, when you save it, **Send** it, **Activate** it, or link a
+  distributor subscription to it. Use monthly or yearly until quarterly is supported. Quotes never create
+  quarterly contracts.
+</Note>
+
 ## Which contract a new ticket bills against
 
 Every new ticket for a client — raised by a technician, by email, through the portal or by Nexie — is
