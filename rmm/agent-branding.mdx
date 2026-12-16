@@ -1,0 +1,59 @@
+---
+title: "Agent branding"
+description: "Put your own marks on what clients see from the agent: the tray icon and the logos on the connect and recording notices"
+---
+
+Agent branding sets the images your clients see from the NexOS agent on their computers. There are three: the
+**tray icon**, the logo on the **connect notice** (shown when a technician connects to the screen) and the logo on
+the **recording notice** (shown when the session is recorded). There is one set for your whole tenant, used by every
+client's devices. Any image you leave unset uses the NexOS mark.
+
+The page is **RMM › Configure › Agent branding** (`/rmm/branding`).
+
+<Note>
+  The page and the storage are live. **Devices start showing your images with the agent update that downloads
+  them.** Until then they keep the agent's own icons.
+</Note>
+
+## Who can change it
+
+Anyone who can see RMM can open the page. Only a **tenant admin** sees **Upload PNG**, **Replace** and **Reset to
+default**, and only a tenant admin can change an image. Everyone else sees the page read-only.
+
+## Upload an image
+
+1. Open **RMM › Configure › Agent branding**.
+2. On the slot you want, click **Upload PNG** (or **Replace** if it already has your image) and choose the file.
+3. The slot shows your image, a **Custom** badge, the file name, who uploaded it and when.
+
+| Slot | Rules |
+|---|---|
+| Tray icon | PNG, **square**, 64 to 1024 px, up to 512 KB |
+| Connect notice logo | PNG, 64 to 1024 px on each side, up to 512 KB |
+| Recording notice logo | PNG, 64 to 1024 px on each side, up to 512 KB |
+
+If a file breaks a rule, nothing is saved and the slot says why, for example "The tray icon must be square".
+
+<Tip>
+  The tray icon is drawn at 16 to 32 px. The page shows it at 32, 24 and 16 px side by side, so you can see whether
+  your mark still reads that small. A simple, bold symbol works better than a full logo with text.
+</Tip>
+
+## Reset to the NexOS mark
+
+Click **Reset to default** on a slot. The slot shows the NexOS mark again, with a **Default** badge. Reset is
+disabled on a slot that already uses the default.
+
+## Good to know
+
+- **PNG only.** NexOS opens every upload, checks it and saves a fresh copy of the image. Devices only ever download
+  that copy, never your original file.
+- **Someone connected, or recording.** While a technician is connected, a flashing **green** dot appears over the
+  tray icon; while the session is recorded, the dot is **red**. It is drawn over your icon, so you don't upload
+  separate icons for those states.
+- **How devices pick it up.** A device checks for new branding when its agent starts and every hour after that.
+  Until it has the new image it keeps the one it had, or the NexOS mark. A device that can't reach NexOS never
+  shows a blank icon.
+- **Audited.** Every upload and reset is recorded in the security audit log with who made it, when, and from
+  where.
+- **One set per tenant.** The images apply to every client's devices; there is no per-client branding.
