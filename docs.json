@@ -116,6 +116,7 @@
               "rmm/devices",
               "rmm/device-details",
               "rmm/remote-sessions",
+              "rmm/agent-branding",
               "devices/index",
               "infra/index",
               "health/index"
